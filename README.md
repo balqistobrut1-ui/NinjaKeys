@@ -43,3 +43,12 @@ Glyph asli Ninjargon bukan bagian Unicode dan tidak ada font resminya. Jadi:
   sebagai Ninjargon di aplikasi yang memakai font itu.
 
 Ubah lewat app NinjaKeys, bagian Ninjargon.
+
+
+## Ninjargon edition update
+
+- Keyboard letter keys and suggestion labels are rendered with the built-in Ninjargon rune mapping. If `app/src/main/assets/fonts/ninjargon.ttf` is supplied, the view uses that font instead.
+- Emoji panel and emoji key have been removed. The former bottom-row shortcut now opens Clipboard.
+- Clipboard history supports pin/unpin (long-press an item), clear unpinned items, and clear all items from Settings. Data stays in local SharedPreferences.
+- Settings has been reorganized into Gboard-style sections for appearance, typing, Ninjargon output, and clipboard.
+- The keyboard can display Ninjargon while outputting either Ninjargon rune characters or Latin text, configurable in Settings.

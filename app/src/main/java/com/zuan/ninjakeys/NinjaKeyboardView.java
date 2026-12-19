@@ -294,11 +294,11 @@ public class NinjaKeyboardView extends View {
                 drawCentered(c, ninja ? "NINJARGON" : "Indonesia \u00B7 English", r,
                         labelSize * 0.5f, theme.hint, null);
                 break;
-            case Layouts.T_EMOJI:
-                drawCentered(c, "\uD83D\uDE0A", r, labelSize * 0.9f, fg, null);
+            case Layouts.T_CLIP:
+                drawCentered(c, "CLIP", r, labelSize * 0.48f, fg, Typeface.DEFAULT_BOLD);
                 break;
             case Layouts.T_NINJA:
-                drawShuriken(c, r, fg, bg);
+                drawCentered(c, "OUT", r, labelSize * 0.52f, fg, Typeface.DEFAULT_BOLD);
                 break;
             case Layouts.T_TO_SYM1:
                 drawCentered(c, "?123", r, labelSize * 0.6f, fg, Typeface.DEFAULT_BOLD);

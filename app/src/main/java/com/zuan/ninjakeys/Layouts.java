@@ -13,13 +13,13 @@ public final class Layouts {
     public static final int T_SPACE = 4;
     public static final int T_TO_SYM1 = 5;
     public static final int T_TO_ABC = 6;
-    public static final int T_EMOJI = 7;
     public static final int T_NINJA = 8;
     public static final int T_TO_SYM2 = 9;
     public static final int T_PAD = 10;
     public static final int T_SETTINGS = 11;
     public static final int T_PICKER = 12;
     public static final int T_EXPAND = 13;
+    public static final int T_CLIP = 14;
 
     public static final class Key {
         public final int type;
@@ -88,7 +88,7 @@ public final class Layouts {
             new Key(T_CHAR, ",", "?", 0.9f, 0),
             f(T_SPACE, 3.4f),
             new Key(T_CHAR, ".", "!", 0.9f, 0),
-            f(T_EMOJI, 1f),
+            f(T_CLIP, 1f),
             f(T_ENTER, 1.4f)
         };
     }

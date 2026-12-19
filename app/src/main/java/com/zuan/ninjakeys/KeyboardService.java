@@ -24,17 +24,14 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
-import android.widget.GridView;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
-/** Layanan keyboard (IME): menghubungkan tampilan, kamus, clipboard, emoji, dan mode Ninjargon. */
+/** Layanan keyboard (IME): menghubungkan tampilan, kamus, clipboard, dan Ninjargon. */
 public class KeyboardService extends InputMethodService implements NinjaKeyboardView.Listener {
 
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -45,8 +42,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
     private static final int PAGE_SYM2 = 2;
 
     private static final int V_KEYS = 0;
-    private static final int V_EMOJI = 1;
-    private static final int V_CLIP = 2;
+    private static final int V_CLIP = 1;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refreshRun = new Runnable() {
@@ -70,12 +66,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
     private NinjaKeyboardView kv;
     private final TextView[] sugg = new TextView[3];
     private final String[] suggestOut = new String[3];
-    private View emojiPanel;
     private View clipPanel;
-    private GridView emojiGrid;
-    private EmojiAdapter emojiAdapter;
-    private final ArrayList<TextView> emojiTabViews = new ArrayList<>();
-    private List<EmojiData.Category> emojiCats = new ArrayList<>();
     private BaseAdapter clipAdapter;
     private ArrayList<String> clipItems = new ArrayList<>();
     private TextView clipEmptyView;
@@ -85,7 +76,6 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
     private boolean shift;
     private boolean caps;
     private boolean shiftAuto;
-    private boolean ninja;
     private String enterLabel;
     private long lastShiftTap;
     private long lastSpaceTime;
@@ -103,8 +93,6 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         dict.loadAsync(getApplicationContext());
         clips = new ClipStore(this);
         seenDictReset = prefs.getLong(Prefs.DICT_RESET, 0L);
-        emojiCats = EmojiData.load(this);
-        ninja = prefs.getBoolean(Prefs.NINJA_ON, false);
 
         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         clipListener = new ClipboardManager.OnPrimaryClipChangedListener() {
@@ -202,10 +190,6 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         kv.setOneHand(prefs.getInt(Prefs.ONE_HAND, 0));
         stack.addView(kv, new FrameLayout.LayoutParams(MATCH, kbHeight));
 
-        emojiPanel = buildEmojiPanel();
-        emojiPanel.setVisibility(View.GONE);
-        stack.addView(emojiPanel, new FrameLayout.LayoutParams(MATCH, kbHeight));
-
         clipPanel = buildClipPanel();
         clipPanel.setVisibility(View.GONE);
         stack.addView(clipPanel, new FrameLayout.LayoutParams(MATCH, kbHeight));
@@ -241,7 +225,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         strip.setGravity(Gravity.CENTER_VERTICAL);
         strip.setBackgroundColor(theme.bg);
 
-        TextView clipBtn = iconButton("\uD83D\uDCCB");
+        TextView clipBtn = iconButton("CLIP");
         clipBtn.setOnClickListener(v -> showView(V_CLIP));
         strip.addView(clipBtn, new LinearLayout.LayoutParams(dp(44), MATCH));
 
@@ -264,108 +248,10 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
             }
         }
 
-        TextView gear = iconButton("\u2699\uFE0F");
+        TextView gear = iconButton("SET");
         gear.setOnClickListener(v -> openSettings());
         strip.addView(gear, new LinearLayout.LayoutParams(dp(44), MATCH));
         return strip;
-    }
-
-    private View buildEmojiPanel() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setBackgroundColor(theme.bg);
-
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        hs.addView(tabs, new ViewGroup.LayoutParams(WRAP, MATCH));
-        col.addView(hs, new LinearLayout.LayoutParams(MATCH, dp(40)));
-
-        emojiTabViews.clear();
-        addEmojiTab(tabs, "\uD83D\uDD52", -1);
-        for (int i = 0; i < emojiCats.size(); i++) addEmojiTab(tabs, emojiCats.get(i).icon, i);
-
-        emojiGrid = new GridView(this);
-        emojiGrid.setNumColumns(8);
-        emojiGrid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        emojiAdapter = new EmojiAdapter();
-        emojiGrid.setAdapter(emojiAdapter);
-        emojiGrid.setOnItemClickListener((parent, view, position, id) -> commitEmoji(emojiAdapter.getItem(position)));
-        col.addView(emojiGrid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        TextView abc = barButton("ABC");
-        abc.setOnClickListener(v -> showView(V_KEYS));
-        TextView del = barButton("\u232B");
-        del.setOnClickListener(v -> onSpecial(Layouts.T_DEL));
-        bar.addView(abc, new LinearLayout.LayoutParams(0, MATCH, 1f));
-        bar.addView(del, new LinearLayout.LayoutParams(0, MATCH, 1f));
-        col.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(42)));
-
-        selectEmojiTab(emojiCats.isEmpty() ? -1 : 0);
-        return col;
-    }
-
-    private void addEmojiTab(LinearLayout tabs, String icon, final int idx) {
-        TextView t = new TextView(this);
-        t.setText(icon);
-        t.setGravity(Gravity.CENTER);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        t.setTextColor(theme.text);
-        t.setOnClickListener(v -> selectEmojiTab(idx));
-        emojiTabViews.add(t);
-        tabs.addView(t, new LinearLayout.LayoutParams(dp(46), MATCH));
-    }
-
-    private void selectEmojiTab(int idx) {
-        if (emojiAdapter == null) return;
-        List<String> items;
-        if (idx < 0) items = loadRecent();
-        else if (idx < emojiCats.size()) items = emojiCats.get(idx).items;
-        else items = new ArrayList<>();
-        emojiAdapter.setItems(items);
-        if (emojiGrid != null) emojiGrid.setSelection(0);
-        for (int i = 0; i < emojiTabViews.size(); i++) {
-            emojiTabViews.get(i).setAlpha(i == idx + 1 ? 1f : 0.45f);
-        }
-    }
-
-    private final class EmojiAdapter extends BaseAdapter {
-        private List<String> items = new ArrayList<>();
-
-        void setItems(List<String> l) {
-            items = l;
-            notifyDataSetChanged();
-        }
-
-        @Override
-        public int getCount() {
-            return items.size();
-        }
-
-        @Override
-        public String getItem(int position) {
-            return items.get(position);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            TextView tv = convertView instanceof TextView
-                    ? (TextView) convertView : new TextView(KeyboardService.this);
-            tv.setText(items.get(position));
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-            tv.setGravity(Gravity.CENTER);
-            tv.setPadding(0, dp(8), 0, dp(8));
-            tv.setTextColor(theme.text);
-            return tv;
-        }
     }
 
     private View buildClipPanel() {
@@ -382,9 +268,9 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(theme.text);
         title.setPadding(dp(14), 0, 0, 0);
-        TextView clear = barButton("Hapus semua");
+        TextView clear = barButton("Hapus non-pin");
         clear.setOnClickListener(v -> {
-            clips.clear();
+            clips.clearUnpinned();
             refreshClips();
         });
         TextView back = barButton("ABC");
@@ -416,16 +302,29 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
 
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
-                TextView tv = convertView instanceof TextView
-                        ? (TextView) convertView : new TextView(KeyboardService.this);
-                tv.setText(clipItems.get(position));
-                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                final String item = clipItems.get(position);
+                LinearLayout row = new LinearLayout(KeyboardService.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundColor(theme.key);
+                TextView tv = new TextView(KeyboardService.this);
+                tv.setText((clips.isPinned(item) ? "PIN  \u2022  " : "") + item);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 tv.setTextColor(theme.text);
                 tv.setMaxLines(2);
                 tv.setEllipsize(TextUtils.TruncateAt.END);
-                tv.setBackgroundColor(theme.key);
-                tv.setPadding(dp(12), dp(10), dp(12), dp(10));
-                return tv;
+                tv.setPadding(dp(12), dp(9), dp(6), dp(9));
+                row.addView(tv, new LinearLayout.LayoutParams(0, WRAP, 1f));
+                TextView remove = new TextView(KeyboardService.this);
+                remove.setText("X");
+                remove.setGravity(Gravity.CENTER);
+                remove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                remove.setTypeface(Typeface.DEFAULT_BOLD);
+                remove.setTextColor(theme.hint);
+                remove.setPadding(dp(14), dp(10), dp(14), dp(10));
+                remove.setOnClickListener(v -> { clips.remove(item); refreshClips(); });
+                row.addView(remove, new LinearLayout.LayoutParams(WRAP, MATCH));
+                return row;
             }
         };
         list.setAdapter(clipAdapter);
@@ -434,14 +333,14 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
             showView(V_KEYS);
         });
         list.setOnItemLongClickListener((parent, view, position, id) -> {
-            clips.removeAt(position);
+            if (position >= 0 && position < clipItems.size()) clips.togglePin(clipItems.get(position));
             refreshClips();
             return true;
         });
         body.addView(list, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         clipEmptyView = new TextView(this);
-        clipEmptyView.setText("Belum ada yang disalin.\nTekan lama item untuk menghapusnya.");
+        clipEmptyView.setText("Belum ada teks tersimpan.\nSalin teks untuk menambahkannya.");
         clipEmptyView.setGravity(Gravity.CENTER);
         clipEmptyView.setTextColor(theme.hint);
         clipEmptyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -457,11 +356,9 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
     }
 
     private void showView(int v) {
-        if (kv == null || emojiPanel == null || clipPanel == null) return;
+        if (kv == null || clipPanel == null) return;
         kv.setVisibility(v == V_KEYS ? View.VISIBLE : View.GONE);
-        emojiPanel.setVisibility(v == V_EMOJI ? View.VISIBLE : View.GONE);
         clipPanel.setVisibility(v == V_CLIP ? View.VISIBLE : View.GONE);
-        if (v == V_EMOJI) selectEmojiTab(loadRecent().isEmpty() && !emojiCats.isEmpty() ? 0 : -1);
         if (v == V_CLIP) refreshClips();
     }
 
@@ -480,7 +377,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         if (kv == null) return;
         kv.setOptions(prefs.getBoolean(Prefs.HAPTIC, true), prefs.getBoolean(Prefs.SOUND, false),
                 prefs.getBoolean(Prefs.POPUP, true));
-        kv.setNinja(ninja, ninja ? loadNinjaFont() : null);
+        kv.setNinja(true, loadNinjaFont());
         kv.setEnterLabel(enterLabel);
         kv.setPage(currentPage());
         kv.setShift(shift, caps);
@@ -490,7 +387,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         if (!ninjaFontTried) {
             ninjaFontTried = true;
             try {
-                ninjaFont = Typeface.createFromAsset(getAssets(), "fonts/ninjargon.ttf");
+                ninjaFont = Typeface.createFromAsset(getAssets(), "fonts/ninjargon.otf");
             } catch (Exception e) {
                 ninjaFont = null;
             }
@@ -561,7 +458,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
     // ------------------------------------------------------------------ event tombol
 
     private boolean runeOutput() {
-        return ninja && prefs.getInt(Prefs.NINJA_OUT, 0) == 0;
+        return prefs.getInt(Prefs.NINJA_OUT, 0) == 0;
     }
 
     @Override
@@ -606,14 +503,12 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
                 page = PAGE_ABC;
                 applyPage();
                 break;
-            case Layouts.T_EMOJI:
-                showView(V_EMOJI);
+            case Layouts.T_CLIP:
+                showView(V_CLIP);
                 break;
             case Layouts.T_NINJA:
-                ninja = !ninja;
-                prefs.edit().putBoolean(Prefs.NINJA_ON, ninja).apply();
-                if (kv != null) kv.setNinja(ninja, ninja ? loadNinjaFont() : null);
-                scheduleRefresh();
+                int nextOutput = prefs.getInt(Prefs.NINJA_OUT, 0) == 0 ? 1 : 0;
+                prefs.edit().putInt(Prefs.NINJA_OUT, nextOutput).apply();
                 break;
             case Layouts.T_PICKER:
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -716,28 +611,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         scheduleRefresh();
     }
 
-    // ------------------------------------------------------------------ emoji + clipboard
-
-    private ArrayList<String> loadRecent() {
-        ArrayList<String> out = new ArrayList<>();
-        String raw = prefs.getString(Prefs.RECENT_EMOJI, "");
-        if (raw != null && !raw.isEmpty()) {
-            for (String s : raw.split(" ")) {
-                if (!s.isEmpty()) out.add(s);
-            }
-        }
-        return out;
-    }
-
-    private void commitEmoji(String e) {
-        if (e == null) return;
-        commitRaw(e);
-        ArrayList<String> recent = loadRecent();
-        recent.remove(e);
-        recent.add(0, e);
-        while (recent.size() > 32) recent.remove(recent.size() - 1);
-        prefs.edit().putString(Prefs.RECENT_EMOJI, TextUtils.join(" ", recent)).apply();
-    }
+    // ------------------------------------------------------------------ clipboard
 
     private void commitRaw(String s) {
         InputConnection ic = getCurrentInputConnection();
@@ -838,7 +712,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
             if (sugg[i] != null) sugg[i].setText("");
         }
         if (cur.isEmpty()) {
-            if (ninja && sugg[1] != null) sugg[1].setText("\u5FCD  NINJARGON");
+            if (sugg[1] != null) sugg[1].setText(Ninjargon.toRunes("NINJARGON"));
             return;
         }
         ArrayList<String> out = new ArrayList<>();
@@ -850,7 +724,7 @@ public class KeyboardService extends InputMethodService implements NinjaKeyboard
         }
         for (int i = 0; i < out.size() && i < 3; i++) {
             suggestOut[i] = out.get(i);
-            if (sugg[i] != null) sugg[i].setText(out.get(i));
+            if (sugg[i] != null) sugg[i].setText(Ninjargon.toRunes(out.get(i)));
         }
     }
 

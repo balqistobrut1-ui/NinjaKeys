@@ -22,10 +22,9 @@ public final class Prefs {
     public static final String HEIGHT = "height";           // int persen 70..140
     public static final String ONE_HAND = "one_hand";       // 0 mati, 1 kiri, 2 kanan
     public static final String NINJA_OUT = "ninja_out";     // 0 = rune Unicode, 1 = huruf Latin
-    public static final String NINJA_ON = "ninja_on";       // boolean, mode terakhir
     public static final String USER_DICT = "userdict";      // string "kata\tjumlah\n"
     public static final String CLIPS = "clips";             // JSON array
-    public static final String RECENT_EMOJI = "recent_emoji";
+    public static final String CLIP_PINS = "clip_pins";     // JSON array
     public static final String DICT_RESET = "dict_reset";   // long, penanda "hapus kata dipelajari"
 
     public static SharedPreferences get(Context c) {
